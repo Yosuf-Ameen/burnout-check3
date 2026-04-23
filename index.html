@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>مقياس الاحتراق المهني | التحليل الذكي</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Cairo', sans-serif; background-color: #f1f5f9; color: #1e293b; }
+        .card-container { background: white; border-radius: 2.5rem; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.08); border: 1px solid #e2e8f0; }
+        .btn-choice { width: 100%; padding: 18px; text-align: right; border: 2px solid #f1f5f9; border-radius: 1.25rem; font-weight: 700; transition: all 0.3s ease; background: white; margin-bottom: 10px; cursor: pointer; }
+        .btn-choice:hover { border-color: #6366f1; background-color: #f5f3ff; transform: scale(1.02); }
+        .btn-back { background: transparent; border: 1px solid #cbd5e1; color: #64748b; padding: 8px 20px; border-radius: 0.75rem; font-weight: bold; transition: all 0.2s; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+        .btn-back:hover { background: #f8fafc; border-color: #94a3b8; color: #1e293b; }
+        .fade-in { animation: fadeIn 0.5s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="min-h-screen p-4 flex items-center justify-center">
+
+    <div id="app" class="max-w-3xl w-full card-container p-8 md:p-12">
+        
+        <div id="welcome-screen" class="text-center fade-in">
+            <div class="mb-6 bg-indigo-600 text-white w-20 h-20 rounded-3xl flex items-center justify-center mx-auto shadow-xl shadow-indigo-100">
+                <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
+            </div>
+            <h1 class="text-3xl font-black text-slate-900 mb-4">كاشف الاحتراق المهني</h1>
+            <p class="text-slate-500 mb-8 text-lg leading-relaxed italic">مقياس موسع بـ 15 سؤالاً يعتمد معايير منظمة الصحة العالمية (WHO) لتحليل بصمتك النفسية.</p>
+            <button onclick="startQuiz()" class="w-full bg-indigo-600 text-white py-5 rounded-2xl font-black text-xl hover:bg-indigo-700 transition-all shadow-lg">ابدأ الفحص الشامل</button>
+        </div>
+
+        <div id="quiz-container" class="hidden fade-in">
+            <div class="flex justify-between items-center mb-8">
+                <button id="back-btn" onclick="handleBack()" class="btn-back text-sm" style="visibility: hidden;">
+                    <span>→</span> السؤال السابق
+                </button>
+                <div class="flex flex-col items-end">
+                    <span id="q-counter" class="text-xs font-black text-indigo-600 bg-indigo-50 px-4 py-1.5 rounded-full mb-2"></span>
+                    <div class="w-32 bg-slate-100 h-2 rounded-full overflow-hidden"><div id="progress-fill" class="bg-indigo-600 h-full transition-all duration-500"></div></div>
+                </div>
+            </div>
+            <h2 id="question-text" class="text-2xl md:text-3xl font-bold text-slate-800 mb-10 text-right leading-snug"></h2>
+            <div class="flex flex-col">
+                <button onclick="handleNext(4)" class="btn-choice">دائماً / تنطبق تماماً</button>
+                <button onclick="handleNext(3)" class="btn-choice">غالباً</button>
+                <button onclick="handleNext(2)" class="btn-choice">أحياناً</button>
+                <button onclick="handleNext(1)" class="btn-choice">نادراً / لا تنطبق</button>
+            </div>
+        </div>
+
+        <div id="result-screen" class="hidden fade-in">
+            <div class="text-center mb-8">
+                <p class="text-slate-400 font-bold text-sm mb-1 uppercase tracking-widest">التحليل النهائي للحالة:</p>
+                <div id="result-status" class="text-4xl font-black"></div>
+            </div>
+            
+            <div class="grid md:grid-cols-2 gap-8 items-center">
+                <div class="bg-slate-50 rounded-[2rem] p-4 h-80 border border-slate-100 shadow-inner flex items-center justify-center">
+                    <canvas id="resultChart"></canvas>
+                </div>
+
+                <div class="space-y-4">
+                    <div class="bg-indigo-50 border-r-4 border-indigo-600 p-6 rounded-2xl shadow-sm">
+                        <h4 id="factor-title" class="font-black text-indigo-900 mb-2 italic text-right">تحليل الجانب الطاغي:</h4>
+                        <p id="specific-advice" class="text-indigo-800 text-sm leading-relaxed font-bold text-right"></p>
+                    </div>
+
+                    <div class="bg-slate-900 text-white p-6 rounded-2xl shadow-xl text-right">
+                        <h4 class="font-black mb-2 text-indigo-300 italic text-sm">التوصية العامة:</h4>
+                        <p id="general-advice" class="text-xs leading-relaxed opacity-90"></p>
+                    </div>
+                </div>
+            </div>
+            
+            <button onclick="location.reload()" class="w-full mt-8 bg-slate-200 text-slate-800 py-4 rounded-xl font-bold hover:bg-slate-300 transition-all">إعادة الفحص</button>
+        </div>
+    </div>
+
+    <script>
+        const questions = [
+            { q: "أشعر بالاستنزاف العاطفي الشديد بسبب ضغوط عملي.", cat: "إنهاك" },
+            { q: "أشعر بالإرهاق الجسدي التام عند نهاية يوم العمل.", cat: "إنهاك" },
+            { q: "أشعر بالتعب والكسل حتى قبل أن أبدأ يومي في العمل.", cat: "إنهاك" },
+            { q: "أجِد صعوبة بالغة في استجماع طاقتي للقيام بمهامي اليومية.", cat: "إنهاك" },
+            { q: "أعاني من مشاكل في النوم بسبب التفكير في العمل.", cat: "إنهاك" },
+            { q: "أصبحتُ أكثر سلبية في تعاملي مع الزملاء أو العملاء.", cat: "انفصال" },
+            { q: "أشعر أنني لا أهتم حقاً بما يحدث في بيئة العمل.", cat: "انفصال" },
+            { q: "أصبحتُ أنظر لعملي كأنه عبء ثقيل لا ينتهي.", cat: "انفصال" },
+            { q: "أشعر بالرغبة في الانعزال عن الزملاء تماماً.", cat: "انفصال" },
+            { q: "أشعر برغبة قوية في الهروب أو ترك العمل فوراً.", cat: "انفصال" },
+            { q: "أشعر أنني لا أحقق إنجازات ذات قيمة في وظيفتي.", cat: "إنجاز" },
+            { q: "أشكك في قدرتي على أداء مهامي بكفاءة كالسابق.", cat: "إنجاز" },
+            { q: "أشعر بأن مجهودي لا يحظى بالتقدير الذي يستحقه.", cat: "إنجاز" },
+            { q: "لا أشعر بالرضا حتى عند إتمام المهام الصعبة.", cat: "إنجاز" },
+            { q: "أشعر أن طموحي المهني قد تلاشى تماماً.", cat: "إنجاز" }
+        ];
+
+        let currentIndex = 0;
+        let scores = { "إنهاك": 0, "انفصال": 0, "إنجاز": 0 };
+        let history = [];
+
+        function startQuiz() {
+            document.getElementById('welcome-screen').classList.add('hidden');
+            document.getElementById('quiz-container').classList.remove('hidden');
+            showQuestion();
+        }
+
+        function showQuestion() {
+            const q = questions[currentIndex];
+            document.getElementById('question-text').innerText = q.q;
+            document.getElementById('q-counter').innerText = `السؤال ${currentIndex + 1} من 15`;
+            document.getElementById('progress-fill').style.width = `${((currentIndex+1) / 15) * 100}%`;
+            document.getElementById('back-btn').style.visibility = currentIndex > 0 ? 'visible' : 'hidden';
+        }
+
+        function handleNext(val) {
+            const currentCat = questions[currentIndex].cat;
+            history.push({ cat: currentCat, val: val });
+            scores[currentCat] += val;
+            currentIndex++;
+            if (currentIndex < questions.length) showQuestion(); else displayResults();
+        }
+
+        function handleBack() {
+            if (currentIndex > 0) {
+                currentIndex--;
+                const lastAnswer = history.pop();
+                scores[lastAnswer.cat] -= lastAnswer.val;
+                showQuestion();
+            }
+        }
+
+        function displayResults() {
+            document.getElementById('quiz-container').classList.add('hidden');
+            document.getElementById('result-screen').classList.remove('hidden');
+
+            const total = scores["إنهاك"] + scores["انفصال"] + scores["إنجاز"];
+            const percent = (total / 60) * 100;
+            const statusEl = document.getElementById('result-status');
+            const generalEl = document.getElementById('general-advice');
+            const specificEl = document.getElementById('specific-advice');
+            const titleEl = document.getElementById('factor-title');
+
+            const vals = Object.values(scores);
+            const isBalanced = vals.every(v => v === vals[0]);
+            let dominantFactor = isBalanced ? "تعادل" : Object.keys(scores).reduce((a, b) => scores[a] > scores[b] ? a : b);
+
+            if(percent > 75) {
+                statusEl.innerText = "احتراق حاد"; statusEl.className = "text-4xl font-black text-red-600";
+                generalEl.innerText = "وضعك يتطلب تدخلًا فوريًا وانفصالاً عن العمل لاستعادة التوازن الصحي.";
+            } else if(percent > 45) {
+                statusEl.innerText = "إجهاد متوسط"; statusEl.className = "text-4xl font-black text-orange-500";
+                generalEl.innerText = "أنت في مرحلة الخطر الصامت. ابدأ بوضع حدود واضحة بين العمل وحياتك الخاصة.";
+            } else {
+                statusEl.innerText = "توازن سليم"; statusEl.className = "text-4xl font-black text-green-600";
+                generalEl.innerText = "أداء ممتاز وتوازن نفسي رائع. استمر في روتينك الحالي المتميز.";
+            }
+
+            if (dominantFactor === "تعادل") {
+                titleEl.innerText = "⚖️ حالة التعادل الشامل";
+                specificEl.innerText = percent > 50 
+                    ? "مثلثك متساوٍ بشكل مرتفع؛ أنت تعاني من 'ضغط متجانس' مستنزف لكل طاقتك بالتساوي. تحتاج لتغيير جذري في بيئة عملك." 
+                    : "مثلثك متوازن وصغير؛ أنت تدير جسدك وعقلك وإنتاجيتك بتناغم رائع. استمر في هذا الثبات الانفعالي.";
+            } else {
+                titleEl.innerText = `⚠️ الميل الرئيسي: (${dominantFactor})`;
+                const ads = {
+                    "إنهاك": "ميلك نحو 'الإنهاك' يعني أن جسدك يصرخ للراحة. جرب قاعدة الصمت لـ 10 دقائق بعد الدوام فوراً لترميم طاقتك.",
+                    "انفصال": "ميلك نحو 'الانفصال' يعني فقدان المعنى. جرب تغيير روتينك الصباحي أو البدء بمهمة بسيطة تحبها لاستعادة الشغف.",
+                    "إنجاز": "ميلك نحو 'تراجع الإنجاز' سببه نقص التقدير. اكتب اليوم 3 نجاحات صغيرة حققتها لاستعادة ثقتك بنفسك."
+                };
+                specificEl.innerText = ads[dominantFactor];
+            }
+            initRadarChart();
+        }
+
+        function initRadarChart() {
+            const ctx = document.getElementById('resultChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: ['الإنهاك', 'الانفصال', 'تراجع الإنجاز'],
+                    datasets: [{
+                        data: [scores["إنهاك"], scores["انفصال"], scores["إنجاز"]],
+                        backgroundColor: 'rgba(99, 102, 241, 0.4)', borderColor: '#4f46e5', borderWidth: 4, pointBackgroundColor: '#4f46e5'
+                    }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    scales: { r: { suggestedMin: 0, suggestedMax: 20, ticks: { display: false }, pointLabels: { font: { family: 'Cairo', size: 14, weight: 'bold' } } } },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
